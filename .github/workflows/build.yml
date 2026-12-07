@@ -1,0 +1,37 @@
+name: Build Windows x64
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get JUCE 7.0.12
+        shell: pwsh
+        run: git clone --depth 1 --branch 7.0.12 https://github.com/juce-framework/JUCE.git vendor/JUCE
+
+      - name: Configure
+        shell: pwsh
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 "-DJUCE_SOURCE_DIR=$env:GITHUB_WORKSPACE/vendor/JUCE"
+
+      - name: Build
+        shell: pwsh
+        run: cmake --build build --config Release --target AutoMasterAssistant_VST3 AutoMasterAssistant_Standalone AutoMasterDspTest AutoMasterPassthroughTest AutoMasterPluginTest
+
+      - name: Test
+        shell: pwsh
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          ./Package-Windows.ps1 -ArchivePath "out/AutoMaster-Assistant-Windows-x64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AutoMaster-Assistant-Windows-x64
+          path: out/AutoMaster-Assistant-Windows-x64.zip
